@@ -2427,16 +2427,21 @@ public final class RelocViewModel: ObservableObject {
         // 4: cooldown-guarded iAP2 link reconnect to clear stale `iap2d` state, then surface 1-tap refresh.
         subscriptionPulseTask?.cancel()
         subscriptionPulseTask = Task { @MainActor [weak self] in
-            for attempt in 1...3 {
+            // Issue #44: 3 attempts over ~5.5s was not enough when `locationd`
+            // clings to a stale internal fix. Escalate to 5 attempts over
+            // ~10s (nudge, nudge, nudge, pulse, pulse) before reconnecting,
+            // so a slow subscription gets more chances before we ask the
+            // user to toggle Location Services.
+            for attempt in 1...5 {
                 let delayNs: UInt64 = attempt == 1 ? 1_500_000_000 : 2_000_000_000
                 try? await Task.sleep(nanoseconds: delayNs)
                 guard !Task.isCancelled, let self, self.snapshot.isRunning else { return }
                 if !self.snapshot.activeSentences.isEmpty { return }
                 self.appendEvent(ProtocolEvent(
                     name: "auto_subscription_pulse",
-                    detail: "{\"event\":\"auto_subscription_pulse\",\"attempt\":\(attempt),\"mode\":\"\(attempt < 3 ? "nudge" : "pulse")\"}"
+                    detail: "{\"event\":\"auto_subscription_pulse\",\"attempt\":\(attempt),\"mode\":\"\(attempt < 4 ? "nudge" : "pulse")\"}"
                 ))
-                if attempt < 3 {
+                if attempt < 4 {
                     self.keepAlive.nudgeLocationSubscription()
                 } else {
                     self.keepAlive.pulseLocationSubscription()
@@ -2909,11 +2914,23 @@ public final class RelocViewModel: ObservableObject {
             self.locationRefreshSawDisabled = false
             self.needsLocationServiceRefresh = true
             let nextSecs = min(30, max(self.effectiveRefreshCountdownSeconds, 25))
-            LocationRefreshPresenter.shared.updateLocationRefresh(
-                step: 1,
-                headline: L10n.tr("pip.step3.retry_longer.headline"),
-                subtitle: L10n.format("pip.step3.retry_longer.subtitle", nextSecs)
-            )
+            // Issue #44: the old text only said "toggle OFF again" with no next
+            // step, and reporters found even small moves often need Airplane
+            // Mode. On the FIRST failure, tell the user to turn Airplane Mode
+            // ON first; on later failures fall back to the longer retry text.
+            if self.locationRefreshRetryCount == 1 {
+                LocationRefreshPresenter.shared.updateLocationRefresh(
+                    step: 1,
+                    headline: L10n.tr("pip.step3.retry_airplane.headline"),
+                    subtitle: L10n.format("pip.step3.retry_airplane.subtitle", nextSecs)
+                )
+            } else {
+                LocationRefreshPresenter.shared.updateLocationRefresh(
+                    step: 1,
+                    headline: L10n.tr("pip.step3.retry_longer.headline"),
+                    subtitle: L10n.format("pip.step3.retry_longer.subtitle", nextSecs)
+                )
+            }
         }
     }
 

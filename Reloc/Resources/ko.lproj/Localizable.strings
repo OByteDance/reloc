@@ -309,6 +309,8 @@
 "pip.step3.subscribed.subtitle" = "목표 좌표 잠금 중, 1~2초 기다려 주세요…";
 "pip.step3.retry_longer.headline" = "아직 잠금 안 됨 · 다시 꺼주세요";
 "pip.step3.retry_longer.subtitle" = "위치 서비스를 다시 끄면 %d초 대기합니다 (설정에서 Wi-Fi도 끄기)";
+"pip.step3.retry_airplane.headline" = "Still Locking · Try Airplane Mode";
+"pip.step3.retry_airplane.subtitle" = "Turn Airplane Mode ON first, then turn Location Services OFF for %ds; turn Airplane Mode off after it locks. Wi-Fi must be OFF in Settings";
 "pip.step3.restoring.headline" = "③ 실제 GPS 수신 중…";
 "pip.step3.restoring.subtitle" = "위치 서비스가 다시 켜졌습니다. 1~2초 기다려 주세요";
 "pip.countdown.seconds" = "%d초";

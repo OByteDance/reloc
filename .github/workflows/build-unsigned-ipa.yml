@@ -1,0 +1,49 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Reloc/**'
+      - '.github/workflows/build-unsigned-ipa.yml'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || sudo xcode-select -p
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Restore MFi credentials from secrets
+        env:
+          MFI_CERT_B64: ${{ secrets.MFI_CERT_B64 }}
+          MFI_KEY_B64: ${{ secrets.MFI_KEY_B64 }}
+        run: |
+          test -n "$MFI_CERT_B64" || { echo "Missing secret MFI_CERT_B64"; exit 1; }
+          test -n "$MFI_KEY_B64" || { echo "Missing secret MFI_KEY_B64"; exit 1; }
+          mkdir -p Reloc/Resources/MFi
+          echo "$MFI_CERT_B64" | base64 -d > Reloc/Resources/MFi/certificate.p7b
+          echo "$MFI_KEY_B64" | base64 -d > Reloc/Resources/MFi/identity.pk8
+      - name: Generate project and build
+        run: |
+          xcodegen generate
+          xcodebuild build \
+            -project Reloc.xcodeproj \
+            -scheme Reloc \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package unsigned IPA
+        run: |
+          rm -rf build/Payload && mkdir -p build/Payload
+          ditto build/DerivedData/Build/Products/Release-iphoneos/Reloc.app build/Payload/Reloc.app
+          (cd build && zip -qr Reloc-issue44-fix.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Reloc-issue44-fix-unsigned
+          path: build/Reloc-issue44-fix.ipa
+          retention-days: 7

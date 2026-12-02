@@ -301,7 +301,7 @@
 "pip.step2.restore.headline" = "② 正在清除外設殘留快取";
 "pip.step2.subtitle" = "請保持「定位服務」關閉，等待倒數結束";
 "pip.step3.enable.headline" = "③ 請重新開啟「定位服務」";
-"pip.step3.enable.subtitle" = "開啟開關後 Reloc 將自動鎖定外設 GPS";
+"pip.step3.enable.subtitle" = "開啟開關後 Reloc 將嘗試鎖定外設 GPS，如仍未鎖定請按浮窗下一步操作";
 "pip.step3.restore.subtitle" = "開啟開關後將立即切回本機真實 GPS";
 "pip.step3.reopened.headline" = "③ 系統已重新開啟定位服務";
 "pip.step3.reopened.subtitle" = "正在高速鎖定外設 GPS，請稍候 1–2 秒…";
@@ -309,6 +309,8 @@
 "pip.step3.subscribed.subtitle" = "正在高速鎖定目標座標，請稍候 1–2 秒…";
 "pip.step3.retry_longer.headline" = "仍未鎖定 · 請再關閉一次";
 "pip.step3.retry_longer.subtitle" = "直接再次關閉「定位服務」將倒數 %d 秒，並確認設定中 Wi-Fi 已關閉";
+"pip.step3.retry_airplane.headline" = "仍未鎖定 · 請開飛行模式再試一次";
+"pip.step3.retry_airplane.subtitle" = "先打開飛行模式，再關閉「定位服務」倒數 %d 秒，鎖定後再關飛行模式；Wi-Fi 須在設定內徹底關閉";
 "pip.step3.restoring.headline" = "③ 正在重新取得本機真實定位…";
 "pip.step3.restoring.subtitle" = "已重新開啟定位服務，請稍候 1–2 秒";
 "pip.countdown.seconds" = "%d 秒";
