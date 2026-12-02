@@ -309,6 +309,8 @@
 "pip.step3.subscribed.subtitle" = "目標座標をロック中、1〜2秒お待ちください…";
 "pip.step3.retry_longer.headline" = "未ロック · もう一度オフにしてください";
 "pip.step3.retry_longer.subtitle" = "位置情報サービスを再度オフで %d 秒待機（設定で Wi-Fi もオフ推奨）";
+"pip.step3.retry_airplane.headline" = "Still Locking · Try Airplane Mode";
+"pip.step3.retry_airplane.subtitle" = "Turn Airplane Mode ON first, then turn Location Services OFF for %ds; turn Airplane Mode off after it locks. Wi-Fi must be OFF in Settings";
 "pip.step3.restoring.headline" = "③ 本来のGPSを取得中…";
 "pip.step3.restoring.subtitle" = "位置情報サービス再開済み、1〜2秒お待ちください";
 "pip.countdown.seconds" = "%d秒";
