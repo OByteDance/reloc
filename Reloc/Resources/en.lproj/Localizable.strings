@@ -301,7 +301,7 @@
 "pip.step2.restore.headline" = "② Clearing Accessory Cache";
 "pip.step2.subtitle" = "Keep Location Services OFF until the timer finishes";
 "pip.step3.enable.headline" = "③ Turn ON Location Services";
-"pip.step3.enable.subtitle" = "Reloc will lock accessory GPS automatically";
+"pip.step3.enable.subtitle" = "Reloc will try to lock accessory GPS; if it still fails, follow the next step in the floating guide";
 "pip.step3.restore.subtitle" = "iOS will switch back to real GPS immediately";
 "pip.step3.reopened.headline" = "③ Location Services Re-enabled";
 "pip.step3.reopened.subtitle" = "Locking accessory GPS, please wait 1–2s…";
@@ -309,6 +309,8 @@
 "pip.step3.subscribed.subtitle" = "Locking target coordinates, please wait 1–2s…";
 "pip.step3.retry_longer.headline" = "Still Locking · Toggle OFF Again";
 "pip.step3.retry_longer.subtitle" = "Turn Location Services OFF again for %ds & verify Wi-Fi is OFF in Settings";
+"pip.step3.retry_airplane.headline" = "Still Locking · Try Airplane Mode";
+"pip.step3.retry_airplane.subtitle" = "Turn Airplane Mode ON first, then turn Location Services OFF for %ds; turn Airplane Mode off after it locks. Wi-Fi must be OFF in Settings";
 "pip.step3.restoring.headline" = "③ Acquiring Real GPS…";
 "pip.step3.restoring.subtitle" = "Location Services re-enabled, please wait 1–2s";
 "pip.countdown.seconds" = "%d s";
