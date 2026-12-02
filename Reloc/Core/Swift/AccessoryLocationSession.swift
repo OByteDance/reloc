@@ -98,6 +98,25 @@ public final class AccessoryLocationSession {
     private var fallbackRealLocation: TargetLocation?
     private var telemetrySynthesizer = NMEATelemetrySynthesizer()
 
+    /// v2 (1.0.8): per-launch accessory serial. iOS caches accessory state keyed by
+    /// serial; presenting a fresh serial on every launch (and on every
+    /// subscription-timeout reconnect) stops locationd/iap2d from clinging to a
+    /// stale subscription for the previous identity. MFi authentication is
+    /// certificate-based, so the self-declared serial does not affect auth.
+    private var accessorySerialNumber: String = "AL-LOCAL-001"
+
+    private func rotateAccessorySerial() {
+        stateLock.lock()
+        accessorySerialNumber = "AL-LOCAL-\(String(format: "%03d", Int.random(in: 100...999)))"
+        stateLock.unlock()
+    }
+
+    private func currentAccessorySerial() -> String {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return accessorySerialNumber
+    }
+
     public let locationBox: LiveLocationBox
     private let trajectoryDriver: TrajectoryDriver?
     private let joystickDriver: JoystickDriver?
@@ -267,6 +286,32 @@ public final class AccessoryLocationSession {
         sock?.nudge()
     }
 
+    /// v2 (1.0.8): sends one best-effort valid NMEA frame right after MFi
+    /// authentication, before `0xFFFA` arrives. Called only from the session
+    /// queue inside `runOnSocket`, so `telemetrySynthesizer` needs no extra lock.
+    private func sendPreSubscriptionBurst(link: IAP2Link) {
+        let (confirmed, jitter) = isConfirmedAndJitter()
+        let frame = telemetrySynthesizer.synthesize(
+            for: locationBox.get(),
+            confirmed: confirmed,
+            microJitterEnabled: jitter
+        )
+        guard let sentenceMap = try? NMEAGenerator.locationSentences(
+            for: frame.location,
+            hdop: frame.hdop,
+            fixQuality: 2,
+            satellites: frame.satellites,
+            geoidSeparation: frame.geoidSeparation
+        ),
+        let msg = try? NMEAGenerator.locationMessage(sentences: [sentenceMap[1], sentenceMap[2]].compactMap { $0 })
+        else { return }
+        link.sendBestEffort(msg, timeout: 0.2)
+        emitEvent("pre_subscription_nmea_sent", details: [
+            "lat": String(format: "%.6f", frame.location.latitude),
+            "lon": String(format: "%.6f", frame.location.longitude),
+        ])
+    }
+
     /// Wakes the streaming loop immediately on coordinate change, optionally emitting a brief
     /// void-fix pulse and micro-motion burst to reset `locationd`'s Kalman filter.
     public func notifyLocationUpdated(resetKalman: Bool = true, burstSeconds: TimeInterval = 10.0) {
@@ -284,6 +329,9 @@ public final class AccessoryLocationSession {
 
     /// Requests a clean iAP2 link reset & immediate reconnect (e.g. if `0xFFFA` or lock stalls).
     public func requestLinkReconnect(reason: String) {
+        // v2 (1.0.8): rotate the accessory serial so the reconnected session presents
+        // as a brand-new accessory instead of the identity whose subscription stalled.
+        rotateAccessorySerial()
         stateLock.lock()
         pendingReconnectReason = reason
         let sock = activeSocket
@@ -350,6 +398,8 @@ public final class AccessoryLocationSession {
         resetCancellation()
         queue.async { [weak self] in
             guard let self else { return }
+            // v2 (1.0.8): fresh accessory identity for every launch.
+            self.rotateAccessorySerial()
             // Wall-clock deadline respects real elapsed time across device sleep / screen lock.
             let wallDeadline = configuration.durationSeconds > 0
                 ? Date().addingTimeInterval(configuration.durationSeconds) : nil
@@ -685,13 +735,13 @@ public final class AccessoryLocationSession {
 
                     switch message.identifier {
                     case 0x1D00: // StartIdentification
-                        let idMsg = try NMEAGenerator.identificationMessage()
+                        let idMsg = try NMEAGenerator.identificationMessage(serialNumber: currentAccessorySerial())
                         try link.send(idMsg)
 
                     case 0x1D02: // IdentificationAccepted
                         snapshot.identified = true
                         onSnapshot(snapshot)
-                        emitEvent("identification_accepted")
+                        emitEvent("identification_accepted", details: ["serial": currentAccessorySerial()])
 
                     case 0x1D03: // IdentificationRejected
                         let rejectedIds = fields.map { Int($0.identifier) }
@@ -716,6 +766,14 @@ public final class AccessoryLocationSession {
                         onSnapshot(snapshot)
                         emitEvent("authentication_succeeded")
                         onAuthenticated?()
+                        // v2 (1.0.8): one unsolicited valid NMEA burst immediately after
+                        // auth, before locationd sends 0xFFFA. Worst case locationd ignores
+                        // unsolicited LocationInformation; best case it subscribes sooner
+                        // because the accessory already has data. Best-effort only: a
+                        // failed send must never break the auth flow.
+                        if configuration.mode == .send {
+                            sendPreSubscriptionBurst(link: link)
+                        }
 
                     case 0xAA04: // AuthenticationFailed
                         throw IAP2LinkError.protocolError("Accessory authentication failed (0xAA04)")

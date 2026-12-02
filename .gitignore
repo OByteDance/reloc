@@ -47,3 +47,6 @@ Reloc/Resources/MFi/*
 *.mobiledevicepairing
 *.keychain
 *.keychain-db
+
+# Local secrets & scratch (never commit)
+out/
