@@ -301,7 +301,7 @@
 "pip.step2.restore.headline" = "② 正在清空外设残留缓存";
 "pip.step2.subtitle" = "请保持「定位服务」关闭，等待倒计时结束";
 "pip.step3.enable.headline" = "③ 请重新打开「定位服务」";
-"pip.step3.enable.subtitle" = "打开开关后 Reloc 将自动 100% 锁定外设 GPS";
+"pip.step3.enable.subtitle" = "打开开关后 Reloc 将尝试锁定外设 GPS，如仍未锁定请按浮窗下一步操作";
 "pip.step3.restore.subtitle" = "打开开关后将立即切回本机真实 GPS";
 "pip.step3.reopened.headline" = "③ 系统已重新打开定位服务";
 "pip.step3.reopened.subtitle" = "正在极速锁定外设 GPS，请稍候 1–2 秒…";
@@ -309,6 +309,8 @@
 "pip.step3.subscribed.subtitle" = "正在极速锁定目标坐标，请稍候 1–2 秒…";
 "pip.step3.retry_longer.headline" = "仍未锁定 · 请再关闭一次";
 "pip.step3.retry_longer.subtitle" = "直接再次关闭「定位服务」将倒数 %d 秒，并确认设置中 Wi-Fi 已关闭";
+"pip.step3.retry_airplane.headline" = "仍未锁定 · 请开飞行模式再试一次";
+"pip.step3.retry_airplane.subtitle" = "先打开飞行模式，再关闭「定位服务」倒数 %d 秒，锁定后再关飞行模式；Wi-Fi 须在设置内彻底关闭";
 "pip.step3.restoring.headline" = "③ 正在重新获取本机真实定位…";
 "pip.step3.restoring.subtitle" = "已重新打开定位服务，请稍候 1–2 秒";
 "pip.countdown.seconds" = "%d 秒";
