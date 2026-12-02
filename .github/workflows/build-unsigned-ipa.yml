@@ -1,5 +1,6 @@
 name: Build unsigned IPA
 
+
 on:
   workflow_dispatch:
   push:
@@ -7,6 +8,7 @@ on:
     paths:
       - 'Reloc/**'
       - '.github/workflows/build-unsigned-ipa.yml'
+
 
 jobs:
   build:
@@ -41,9 +43,9 @@ jobs:
         run: |
           rm -rf build/Payload && mkdir -p build/Payload
           ditto build/DerivedData/Build/Products/Release-iphoneos/Reloc.app build/Payload/Reloc.app
-          (cd build && zip -qr Reloc-issue44-fix.ipa Payload)
+          (cd build && zip -qr Reloc-v1.0.8.ipa Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: Reloc-issue44-fix-unsigned
-          path: build/Reloc-issue44-fix.ipa
+          name: Reloc-v1.0.8-unsigned
+          path: build/Reloc-v1.0.8.ipa
           retention-days: 7
