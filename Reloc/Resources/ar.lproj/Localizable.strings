@@ -309,6 +309,8 @@
 "pip.step3.subscribed.subtitle" = "جارٍ قفل الإحداثيات المستهدفة، انتظر من 1 إلى 2 ثانية…";
 "pip.step3.retry_longer.headline" = "لا يزال يُقفل · أوقف مجددًا";
 "pip.step3.retry_longer.subtitle" = "أوقف خدمات الموقع مجددًا لمدة %d ثانية وتحقق من إيقاف Wi-Fi في الإعدادات";
+"pip.step3.retry_airplane.headline" = "Still Locking · Try Airplane Mode";
+"pip.step3.retry_airplane.subtitle" = "Turn Airplane Mode ON first, then turn Location Services OFF for %ds; turn Airplane Mode off after it locks. Wi-Fi must be OFF in Settings";
 "pip.step3.restoring.headline" = "③ جارٍ الحصول على GPS الحقيقي…";
 "pip.step3.restoring.subtitle" = "أُعيد تفعيل خدمات الموقع، انتظر من 1 إلى 2 ثانية";
 "pip.countdown.seconds" = "%d ث";
