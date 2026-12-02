@@ -1,6 +1,5 @@
 name: Build unsigned IPA
 
-
 on:
   workflow_dispatch:
   push:
@@ -8,7 +7,6 @@ on:
     paths:
       - 'Reloc/**'
       - '.github/workflows/build-unsigned-ipa.yml'
-
 
 jobs:
   build:
