@@ -262,12 +262,16 @@ public enum NMEAGenerator {
         transportComponent.append(RLIAP2Parameter.encode(2, data: Data()))
         body.append(RLIAP2Parameter.encode(16, data: transportComponent))
 
-        // LocationInformationComponent (param 22): ID 0, Name "GPS", GGA (17), RMC (18)
+        // LocationInformationComponent (param 22): ID 0, Name "GPS", GGA (17), RMC (18), GSV (19)
         var locationComponent = Data()
         locationComponent.append(RLIAP2Parameter.encode(0, data: Data([0x00, 0x00])))
         locationComponent.append(try RLIAP2Parameter.encodeText(1, string: "GPS"))
         locationComponent.append(RLIAP2Parameter.encode(17, data: Data()))
         locationComponent.append(RLIAP2Parameter.encode(18, data: Data()))
+        // v1.0.9 (PR #8): declare GSV capability (param 19). PR #7 already
+        // streams GSV (sentence id 3) and answers it in 0xFFFA, but without
+        // this declaration locationd never knows to request it.
+        locationComponent.append(RLIAP2Parameter.encode(19, data: Data()))
         body.append(RLIAP2Parameter.encode(22, data: locationComponent))
 
         return RLIAP2Message(identifier: 0x1D01, body: body)
