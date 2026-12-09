@@ -293,7 +293,13 @@ public final class RelocViewModel: ObservableObject {
     private var consecutiveVertAccIncreases = 0
     private var lastAccessoryReportedCoordinate: CLLocationCoordinate2D?
     private var lastAutoReconnectAt: TimeInterval = 0
-    private let autoReconnectCooldownSeconds: TimeInterval = 90.0
+    private var autoSubscriptionReconnectRounds = 0
+    // v1.0.9: 90s made the second auto-reconnect impossible — one 5-attempt pulse
+    // takes ~12s, so the cooldown check after the first reconnect always failed
+    // and auto-recovery gave up after ~25s. 30s spacing is plenty for a full
+    // fresh-accessory reconnect and lets the bounded retry below run.
+    private let autoReconnectCooldownSeconds: TimeInterval = 30.0
+    private let maxAutoSubscriptionReconnectRounds = 3
     private var loggedReducedAccuracyForSession = false
     private var restoreTask: Task<Void, Never>?
     private var restoreNoticeTask: Task<Void, Never>?
@@ -1569,6 +1575,7 @@ public final class RelocViewModel: ObservableObject {
         resetDeadReckoningTracker()
         needsLocationServiceRefresh = false
         lastAutoReconnectAt = 0
+        autoSubscriptionReconnectRounds = 0
         session?.notifyLocationUpdated(resetKalman: wasConfirmed, burstSeconds: 10.0)
         recordRecent(name: selectedPlaceName, subtitle: selectedPlaceAddress, location: targetLocation)
         persistRecoveryRecord()
@@ -2066,6 +2073,7 @@ public final class RelocViewModel: ObservableObject {
         needsLocationServiceRefresh = false
         isLocationRefreshGuideActive = false
         lastAutoReconnectAt = 0
+        autoSubscriptionReconnectRounds = 0
         pendingBackgroundSnapshot = nil
         loggedReducedAccuracyForSession = false
         cancelRestoreRecovery()
@@ -2452,13 +2460,39 @@ public final class RelocViewModel: ObservableObject {
             guard !Task.isCancelled, let self, self.snapshot.isRunning else { return }
             if !self.snapshot.activeSentences.isEmpty { return }
 
+            // v1.0.9: never give up after a single reconnect. Before this fix the
+            // 90s cooldown guaranteed the check below failed on the second round,
+            // so auto-recovery stopped after ~25s and waited for a manual Location
+            // Services toggle (the 2026-12-09 recurrence). Now: wait out the
+            // (shorter) cooldown and reconnect again with a fresh accessory
+            // identity, up to maxAutoSubscriptionReconnectRounds rounds, and only
+            // then surface the manual refresh prompt.
             if self.canTriggerAutoReconnect() {
                 self.lastAutoReconnectAt = ProcessInfo.processInfo.systemUptime
+                self.autoSubscriptionReconnectRounds += 1
                 self.appendEvent(ProtocolEvent(
                     name: "auto_subscription_reconnect",
-                    detail: "{\"event\":\"auto_subscription_reconnect\"}"
+                    detail: "{\"event\":\"auto_subscription_reconnect\",\"round\":\(self.autoSubscriptionReconnectRounds)}"
                 ))
                 self.session?.requestLinkReconnect(reason: "waiting_subscription_timeout")
+            } else if self.autoSubscriptionReconnectRounds < self.maxAutoSubscriptionReconnectRounds {
+                let remaining = self.autoReconnectCooldownSeconds - (ProcessInfo.processInfo.systemUptime - self.lastAutoReconnectAt)
+                if remaining > 0 {
+                    try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000))
+                }
+                guard !Task.isCancelled, let self, self.snapshot.isRunning else { return }
+                if !self.snapshot.activeSentences.isEmpty { return }
+                if self.canTriggerAutoReconnect() {
+                    self.lastAutoReconnectAt = ProcessInfo.processInfo.systemUptime
+                    self.autoSubscriptionReconnectRounds += 1
+                    self.appendEvent(ProtocolEvent(
+                        name: "auto_subscription_reconnect",
+                        detail: "{\"event\":\"auto_subscription_reconnect\",\"round\":\(self.autoSubscriptionReconnectRounds)}"
+                    ))
+                    self.session?.requestLinkReconnect(reason: "waiting_subscription_timeout_retry")
+                } else {
+                    self.needsLocationServiceRefresh = true
+                }
             } else {
                 self.needsLocationServiceRefresh = true
             }
@@ -2468,6 +2502,7 @@ public final class RelocViewModel: ObservableObject {
     private func handleLocationSubscribed() {
         subscriptionPulseTask?.cancel()
         subscriptionPulseTask = nil
+        autoSubscriptionReconnectRounds = 0
         unexpectedStopRecoveryTask?.cancel()
         unexpectedStopRecoveryTask = nil
         locationStopDebounceTask?.cancel()
