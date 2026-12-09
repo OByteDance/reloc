@@ -123,7 +123,40 @@ public enum NMEAGenerator {
         return top * (1.0 - ty) + bot * ty
     }
 
-    /// Generates NMEA sentences keyed by iAP2 location sentence ID: 1 = GPGGA, 2 = GPRMC.
+    /// Fixed pseudo-constellation for GSV: 12 GPS satellites with plausible
+    /// PRN / elevation / azimuth / SNR. The first `count` are in view; the count
+    /// drifts slowly with the synthesizer (8–12), so satellites appear and
+    /// disappear at the edges the way a real sky changes, and the set stays
+    /// stable within a session instead of flickering every frame.
+    private static let pseudoConstellation: [(prn: Int, elevation: Int, azimuth: Int, snr: Int)] = [
+        (3, 72, 45, 48), (7, 55, 132, 44), (11, 38, 221, 47), (14, 61, 298, 45),
+        (18, 25, 87, 41), (22, 47, 176, 43), (26, 15, 254, 38), (29, 66, 331, 46),
+        (2, 33, 19, 42), (9, 58, 148, 44), (16, 21, 267, 39), (24, 44, 312, 45),
+    ]
+
+    /// Generates `$GPGSV` sentences for `satellites` in view: up to 4 satellites
+    /// per sentence, so 8 satellites take 2 sentences and 9–12 take 3. The
+    /// satellites-in-view field matches the count GGA reports.
+    public static func gsvSentences(satellites: Int) -> [String] {
+        let count = max(0, min(12, satellites))
+        guard count > 0 else { return [] }
+        let visible = Array(pseudoConstellation.prefix(count))
+        let totalMessages = (count + 3) / 4
+        var out: [String] = []
+        for msg in 1...totalMessages {
+            let chunk = visible.dropFirst((msg - 1) * 4).prefix(4)
+            var body = "GPGSV,\(totalMessages),\(msg),\(String(format: "%02d", count))"
+            for sat in chunk {
+                body += ",\(String(format: "%02d", sat.prn)),\(String(format: "%02d", sat.elevation)),\(String(format: "%03d", sat.azimuth)),\(String(format: "%02d", sat.snr))"
+            }
+            out.append(sentence(body: body))
+        }
+        return out
+    }
+
+    /// Generates NMEA sentences keyed by iAP2 location sentence ID: 1 = GPGGA,
+    /// 2 = GPRMC, 3 = GPGSV (Apple MFi R2 spec, Table 26-48). GSV expands to one
+    /// string per message (2–3 for 8–12 satellites), so values are arrays.
     public static func locationSentences(
         for location: TargetLocation,
         at date: Date = Date(),
@@ -131,7 +164,7 @@ public enum NMEAGenerator {
         fixQuality: Int = 2,
         satellites: Int = 12,
         geoidSeparation: Double = 0.0
-    ) throws -> [UInt16: String] {
+    ) throws -> [UInt16: [String]] {
         let (lat, north) = try formatCoordinate(location.latitude, isLatitude: true)
         let (lon, east) = try formatCoordinate(location.longitude, isLatitude: false)
         let (clock, ddmmyy) = utcTimestampStrings(for: date)
@@ -165,7 +198,7 @@ public enum NMEAGenerator {
         let rmc = sentence(
             body: "GPRMC,\(clock),\(rmcStatus),\(lat),\(north),\(lon),\(east),\(speedStr),\(courseStr),\(ddmmyy),,,\(rmcMode)"
         )
-        return [1: gga, 2: rmc]
+        return [1: [gga], 2: [rmc], 3: gsvSentences(satellites: safeSatellites)]
     }
 
     /// Generates standard NMEA-0183 void/invalid-fix sentences (GGA quality=0, RMC status=V)

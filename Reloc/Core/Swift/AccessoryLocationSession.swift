@@ -314,7 +314,7 @@ public final class AccessoryLocationSession {
             satellites: frame.satellites,
             geoidSeparation: frame.geoidSeparation
         ),
-        let msg = try? NMEAGenerator.locationMessage(sentences: [sentenceMap[1], sentenceMap[2]].compactMap { $0 })
+        let msg = try? NMEAGenerator.locationMessage(sentences: [1, 2, 3].flatMap { sentenceMap[$0] ?? [] })
         else { return }
         link.sendBestEffort(msg, timeout: 0.2)
         emitEvent("pre_subscription_nmea_sent", details: [
@@ -792,12 +792,12 @@ public final class AccessoryLocationSession {
                     case 0xFFFA: // StartLocationInformation
                         activeSentences = Set(
                             fields
-                                .filter { ($0.identifier == 1 || $0.identifier == 2) && $0.data.isEmpty }
+                                .filter { ($0.identifier == 1 || $0.identifier == 2 || $0.identifier == 3) && $0.data.isEmpty }
                                 .map(\.identifier)
                         )
                         minIntervals.removeAll()
                         var minIntervalsMsLog: [String: Int] = [:]
-                        for field in fields where (field.identifier == 0x8001 || field.identifier == 0x8002) && field.data.count == 4 {
+                        for field in fields where (field.identifier == 0x8001 || field.identifier == 0x8002 || field.identifier == 0x8003) && field.data.count == 4 {
                             let ms = field.data.withUnsafeBytes { ptr -> UInt32 in
                                 let raw = ptr.loadUnaligned(as: UInt32.self)
                                 return UInt32(bigEndian: raw)
@@ -928,7 +928,7 @@ public final class AccessoryLocationSession {
                             satellites: frame.satellites,
                             geoidSeparation: frame.geoidSeparation
                         )
-                        let outgoing = due.compactMap { sentenceMap[$0] }
+                        let outgoing = due.flatMap { sentenceMap[$0] ?? [] }
                         let locMsg = try NMEAGenerator.locationMessage(sentences: outgoing)
                         try link.send(locMsg)
 
@@ -982,7 +982,7 @@ public final class AccessoryLocationSession {
                         satellites: 4,
                         geoidSeparation: degradeGeoid
                     ) {
-                        let degradedOutgoing = activeSentences.sorted().compactMap { degradedMap[$0] }
+                        let degradedOutgoing = activeSentences.sorted().flatMap { degradedMap[$0] ?? [] }
                         if !degradedOutgoing.isEmpty,
                            let degradedMsg = try? NMEAGenerator.locationMessage(sentences: degradedOutgoing) {
                             link.sendBestEffort(degradedMsg, timeout: 0.2)
