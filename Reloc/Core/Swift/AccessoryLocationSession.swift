@@ -290,6 +290,17 @@ public final class AccessoryLocationSession {
     /// authentication, before `0xFFFA` arrives. Called only from the session
     /// queue inside `runOnSocket`, so `telemetrySynthesizer` needs no extra lock.
     private func sendPreSubscriptionBurst(link: IAP2Link) {
+        // v1.0.9: void-fix first, then the valid frame — the same Kalman-reset
+        // sequence used for coordinate changes while subscribed. After hours in
+        // the background `locationd` clings to a long-held internal fix; the void
+        // frame invalidates it before the accessory fix is presented. Best-effort
+        // only: a failed send must never break the auth flow.
+        let voidMap = NMEAGenerator.voidLocationSentences()
+        if let voidMsg = try? NMEAGenerator.locationMessage(sentences: [voidMap[1], voidMap[2]].compactMap { $0 }) {
+            link.sendBestEffort(voidMsg, timeout: 0.2)
+            emitEvent("pre_subscription_void_sent")
+            Thread.sleep(forTimeInterval: 0.05)
+        }
         let (confirmed, jitter) = isConfirmedAndJitter()
         let frame = telemetrySynthesizer.synthesize(
             for: locationBox.get(),
