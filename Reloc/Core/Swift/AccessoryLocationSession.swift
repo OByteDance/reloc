@@ -673,6 +673,32 @@ public final class AccessoryLocationSession {
             var minIntervals: [UInt16: TimeInterval] = [:]
             var sawLocationStopped = false
 
+            // v1.0.9 (PR #8): the post-auth wake — CoreLocation activation
+            // (`onAuthenticated`) plus the pre-subscription NMEA burst — must
+            // only fire once the accessory is BOTH identification-accepted
+            // (0x1D02) and authenticated (0xAA05). Firing it on auth alone
+            // wakes `locationd` before iOS has accepted this accessory as a
+            // GPS, so `locationd` pairs the request with the stale internal
+            // fix instead of subscribing to the accessory. Whichever of the
+            // two messages arrives second triggers it; if identification
+            // already completed, this fires immediately on auth, exactly as
+            // before. Local to this run, so reconnects start unfired.
+            var postAuthWakeFired = false
+            let firePostAuthWakeIfReady = {
+                guard !postAuthWakeFired, snapshot.identified, snapshot.authenticated else { return }
+                postAuthWakeFired = true
+                emitEvent("post_auth_wake_fired")
+                onAuthenticated?()
+                // v2 (1.0.8): one unsolicited valid NMEA burst right after
+                // auth, before locationd sends 0xFFFA. Worst case locationd
+                // ignores unsolicited LocationInformation; best case it
+                // subscribes sooner because the accessory already has data.
+                // Best-effort only: a failed send must never break the flow.
+                if configuration.mode == .send {
+                    sendPreSubscriptionBurst(link: link)
+                }
+            }
+
             while !isCancelled() {
                 if let reconnectReason = consumeReconnectReason() {
                     if snapshot.authenticated {
@@ -753,6 +779,9 @@ public final class AccessoryLocationSession {
                         snapshot.identified = true
                         onSnapshot(snapshot)
                         emitEvent("identification_accepted", details: ["serial": currentAccessorySerial()])
+                        // v1.0.9 (PR #8): if auth already succeeded, this is
+                        // the moment the post-auth wake may fire.
+                        firePostAuthWakeIfReady()
 
                     case 0x1D03: // IdentificationRejected
                         let rejectedIds = fields.map { Int($0.identifier) }
@@ -776,15 +805,10 @@ public final class AccessoryLocationSession {
                         snapshot.lastError = nil
                         onSnapshot(snapshot)
                         emitEvent("authentication_succeeded")
-                        onAuthenticated?()
-                        // v2 (1.0.8): one unsolicited valid NMEA burst immediately after
-                        // auth, before locationd sends 0xFFFA. Worst case locationd ignores
-                        // unsolicited LocationInformation; best case it subscribes sooner
-                        // because the accessory already has data. Best-effort only: a
-                        // failed send must never break the auth flow.
-                        if configuration.mode == .send {
-                            sendPreSubscriptionBurst(link: link)
-                        }
+                        // v1.0.9 (PR #8): do NOT wake CoreLocation / burst
+                        // here directly — firePostAuthWakeIfReady() waits
+                        // until identification (0x1D02) has also completed.
+                        firePostAuthWakeIfReady()
 
                     case 0xAA04: // AuthenticationFailed
                         throw IAP2LinkError.protocolError("Accessory authentication failed (0xAA04)")
