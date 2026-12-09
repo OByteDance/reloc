@@ -41,9 +41,9 @@ jobs:
         run: |
           rm -rf build/Payload && mkdir -p build/Payload
           ditto build/DerivedData/Build/Products/Release-iphoneos/Reloc.app build/Payload/Reloc.app
-          (cd build && zip -qr Reloc-v1.0.8.ipa Payload)
+          (cd build && zip -qr Reloc-v1.0.9.ipa Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: Reloc-v1.0.8
-          path: build/Reloc-v1.0.8.ipa
+          name: Reloc-v1.0.9
+          path: build/Reloc-v1.0.9.ipa
           retention-days: 7
